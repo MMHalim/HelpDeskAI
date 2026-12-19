@@ -6,11 +6,11 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://helpdesk-ai-api-g9iy.onrender.com/api/:path*"
+      "destination": "https://tempos-macbook-pro.tail15f49c.ts.net/api/:path*"
     },
     {
       "source": "/slack/:path*",
-      "destination": "https://helpdesk-ai-api-g9iy.onrender.com/slack/:path*"
+      "destination": "https://tempos-macbook-pro.tail15f49c.ts.net/slack/:path*"
     },
     {
       "source": "/(.*)",
