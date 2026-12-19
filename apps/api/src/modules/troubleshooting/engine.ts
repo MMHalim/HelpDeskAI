@@ -64,6 +64,7 @@ import type {
 } from '../ai/types.js';
 import { listSubcategoryOptions, tryUpsertCategorization } from '../categorization/service.js';
 import { getArticleContexts, getReferenceImages } from '../knowledge/articles.js';
+import { advanceProcedure, planProcedure, STEP_OPTIONS } from './procedure.js';
 import { retrieveArticles } from '../knowledge/search.js';
 import {
   getTroubleshootingConfig,
@@ -495,6 +496,9 @@ async function runTurn(input: TurnInput): Promise<EngineResult> {
 
     const articles = await getArticleContexts(articleIds, config.kbMaxSteps);
 
+    // Follow one documented procedure step by step: the engine picks the step.
+    const procedure = planProcedure(articles, state, session.pinnedArticleId);
+
     // 6. Understand the screenshots (§7) and match documented ones (§27).
     const screenshotAnalyses = await analyzeScreenshots({
       runner,
@@ -628,6 +632,7 @@ async function runTurn(input: TurnInput): Promise<EngineResult> {
         agentName,
         knowledgeBaseEmpty: articles.length === 0,
         adminDirection: null,
+        procedure,
       }),
     );
 
@@ -636,6 +641,7 @@ async function runTurn(input: TurnInput): Promise<EngineResult> {
     const escalationDetected = escalation.escalate || generated.escalationDetected;
     const nextState: TroubleshootingState = {
       ...generated.state,
+      ...(procedure ? advanceProcedure(procedure, generated.nextStepTitle) : {}),
       escalationRequired: escalationDetected || escalation.escalate,
       resolutionStatus: resolutionDetected
         ? 'resolved'
@@ -658,7 +664,10 @@ async function runTurn(input: TurnInput): Promise<EngineResult> {
     const replyBlocks =
       resolutionDetected || escalationDetected
         ? undefined
-        : buildReplyBlocks(finalText, generated.options);
+        : buildReplyBlocks(
+            finalText,
+            generated.options.length === 0 && procedure?.step ? STEP_OPTIONS : generated.options,
+          );
 
     const slackTs = await postMessage({
       channel: channelId,
@@ -691,6 +700,8 @@ async function runTurn(input: TurnInput): Promise<EngineResult> {
         aiModel: outcome.model,
         lastOperation: 'generateTroubleshootingResponse',
         articleIds: dedupe([...articleIds, ...generated.kbArticleIds]).slice(0, 10),
+        // Keep the followed article loaded on later turns, even if retrieval drifts.
+        pinnedArticleId: procedure ? procedure.articleId : session.pinnedArticleId,
         firstResponseAt: session.firstResponseAt ?? new Date(),
         lastAgentReplyAt: new Date(),
         lastActivityAt: new Date(),

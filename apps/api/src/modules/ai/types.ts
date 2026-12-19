@@ -284,6 +284,27 @@ export interface TroubleshootingResponseInput {
   knowledgeBaseEmpty: boolean;
   /** Set by an administrator to steer the AI (admin override §29). */
   adminDirection: string | null;
+  /** The documented procedure being followed and the one step this reply must give. */
+  procedure?: ProcedurePlan | null;
+}
+
+export type ArticleStepContext = KnowledgeArticleContext['steps'][number];
+
+/**
+ * One knowledge-base procedure followed step by step. The engine, not the
+ * model, decides which step comes next, so no documented step is skipped.
+ */
+export interface ProcedurePlan {
+  articleId: string;
+  articleTitle: string;
+  totalSteps: number;
+  /** 1-based number of the step this reply must give; totalSteps + 1 once every step was given. */
+  stepNumber: number;
+  /** The step to give now, or null when every documented step was already given. */
+  step: ArticleStepContext | null;
+  /** The step given in the previous reply, if any. */
+  previousStep: ArticleStepContext | null;
+  escalationInstructions: string;
 }
 
 /** A clickable clarifying-question answer rendered as a Slack button. */

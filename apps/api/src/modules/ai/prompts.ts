@@ -9,6 +9,7 @@
  */
 import type { TroubleshootingState } from '@helpdesk/shared';
 import { PROVIDER_META } from '@helpdesk/shared';
+import { formatProcedure } from '../troubleshooting/procedure.js';
 import type {
   AnalyzeImageInput,
   AnalyzeMessageInput,
@@ -17,6 +18,7 @@ import type {
   DetectEscalationInput,
   DetectResolutionInput,
   KnowledgeArticleContext,
+  ProcedurePlan,
   SummarizeThreadInput,
   TroubleshootingResponseInput,
 } from './types.js';
@@ -112,6 +114,8 @@ export interface SystemPromptInput {
   escalationInfoItems: string[];
   agentName: string;
   sessionCode: string;
+  /** The documented procedure being followed, with the one step to give now. */
+  procedure?: ProcedurePlan | null;
 }
 
 export function buildSystemPrompt(input: SystemPromptInput): string {
@@ -141,6 +145,8 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
       'TROUBLESHOOTING DOCUMENTATION\nNo article was retrieved for this turn. Use the session state, then suggest a safe next diagnostic step, or recommend escalation.',
     );
   }
+
+  if (input.procedure) blocks.push(formatProcedure(input.procedure));
 
   if (input.adminDirection) {
     blocks.push(

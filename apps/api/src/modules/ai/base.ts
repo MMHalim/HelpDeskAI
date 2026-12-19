@@ -472,6 +472,7 @@ export abstract class BaseAIProvider implements AIProvider {
       escalationInfoItems: this.context.escalationInfoItems,
       agentName: input.agentName,
       sessionCode: input.sessionCode,
+      procedure: input.procedure ?? null,
     });
 
     const prompt = troubleshootingResponsePrompt(input);
