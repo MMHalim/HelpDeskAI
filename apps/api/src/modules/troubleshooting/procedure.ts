@@ -23,6 +23,22 @@ function normalize(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
+const TEAM_HANDLE = /(?<![\w@])@[a-z0-9][a-z0-9._-]*[a-z0-9]/gi;
+
+/** Slack handles (`@be-team`) a step's instruction tells the bot to mention. */
+export function teamHandles(step: { instruction: string } | null | undefined): string[] {
+  return step ? [...new Set(step.instruction.match(TEAM_HANDLE) ?? [])] : [];
+}
+
+/**
+ * A step whose instruction names a Slack handle is a message the bot posts to
+ * that team. It is sent as plain text, because Slack only turns `@handle`
+ * text into a real mention outside of blocks (`link_names`), so it has no buttons.
+ */
+export function isTeamNotificationStep(step: { instruction: string } | null | undefined): boolean {
+  return teamHandles(step).length > 0;
+}
+
 /**
  * Chooses the article to follow and the step this reply must give.
  * An administrator's pinned article wins, then the article already being
@@ -113,6 +129,21 @@ export function formatProcedure(plan: ProcedurePlan): string {
     `Step ${plan.stepNumber}: ${step.title}`,
     `Instruction: ${step.instruction}`,
   ];
+
+  const handles = teamHandles(step);
+  if (handles.length > 0) {
+    if (step.expectedResult) lines.push(`Expected result: ${step.expectedResult}`);
+    lines.push(
+      'RULES FOR THIS REPLY:',
+      `- This step is a message YOU post in this thread to ${handles.join(' and ')}. Do not ask the agent to do anything.`,
+      `- Start the message with ${handles.join(' ')} written exactly like that (keep the @ and the spelling) so Slack notifies the team.`,
+      '- Then summarise the issue for the team using the conversation: what the agent is trying to do, the exact error, every step already tried and its result, and anything the instruction above asks for. Use short bullet points and do not invent details you were not told.',
+      '- End by telling the agent that the team has been notified and will follow up in this thread.',
+      `- Set "nextStepTitle" to "${step.title}", "usedDocumentation" to true, include "${plan.articleId}" in "kbArticleIds", and set "options" to [].`,
+      '- If the agent\'s latest message says the issue is fixed, confirm resolution instead.',
+    );
+    return lines.join('\n');
+  }
   if (step.expectedResult) lines.push(`Expected result: ${step.expectedResult}`);
   if (step.failureResult) lines.push(`If it fails: ${step.failureResult}`);
   if (step.escalationInstructions) lines.push(`Escalate when: ${step.escalationInstructions}`);

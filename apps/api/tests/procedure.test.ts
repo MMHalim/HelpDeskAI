@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { KnowledgeArticleContext } from '../src/modules/ai/types.js';
-import { advanceProcedure, formatProcedure, planProcedure } from '../src/modules/troubleshooting/procedure.js';
+import { advanceProcedure, formatProcedure, isTeamNotificationStep, planProcedure } from '../src/modules/troubleshooting/procedure.js';
 import { emptyState } from '../src/modules/troubleshooting/state.js';
 
 function article(id: string, title: string, stepTitles: string[]): KnowledgeArticleContext {
@@ -74,5 +74,21 @@ describe('advanceProcedure', () => {
     const state = { ...emptyState(), kbLastArticleTitle: 'Slack Issues', kbStepsCompleted: 1, kbTotalSteps: 3 };
     const plan = planProcedure([slack], state, null)!;
     expect(advanceProcedure(plan, 'check status')).toMatchObject({ kbStepsCompleted: 1 });
+  });
+});
+
+describe('team notification steps', () => {
+  it('detects a Slack handle in the instruction but not an email address', () => {
+    expect(isTeamNotificationStep({ instruction: 'Post a summary for @be-team in this thread.' })).toBe(true);
+    expect(isTeamNotificationStep({ instruction: 'Check "name@gmail.com." for an extra character.' })).toBe(false);
+  });
+
+  it('tells the model to post the message itself, with no buttons', () => {
+    const notify = article('a2', 'Retool', ['Sign in again', 'Notify the BE team']);
+    notify.steps[1]!.instruction = 'Post a message that mentions @be-team with a summary of the issue.';
+    const state = { ...emptyState(), kbLastArticleTitle: 'Retool', kbStepsCompleted: 1, kbTotalSteps: 2 };
+    const text = formatProcedure(planProcedure([notify], state, null)!);
+    expect(text).toContain('message YOU post in this thread to @be-team');
+    expect(text).toContain('"options" to []');
   });
 });

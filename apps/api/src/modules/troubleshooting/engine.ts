@@ -64,7 +64,7 @@ import type {
 } from '../ai/types.js';
 import { listSubcategoryOptions, tryUpsertCategorization } from '../categorization/service.js';
 import { getArticleContexts, getReferenceImages } from '../knowledge/articles.js';
-import { advanceProcedure, planProcedure, STEP_OPTIONS } from './procedure.js';
+import { advanceProcedure, isTeamNotificationStep, planProcedure, STEP_OPTIONS } from './procedure.js';
 import { retrieveArticles } from '../knowledge/search.js';
 import {
   getTroubleshootingConfig,
@@ -661,8 +661,9 @@ async function runTurn(input: TurnInput): Promise<EngineResult> {
     const finalText = buildGreetingReply(guard.text, mention);
 
     // Clarifying questions can be answered with one click (§5, quick replies).
+    // A team-notification step goes out as plain text so its @handle notifies.
     const replyBlocks =
-      resolutionDetected || escalationDetected
+      resolutionDetected || escalationDetected || isTeamNotificationStep(procedure?.step)
         ? undefined
         : buildReplyBlocks(
             finalText,
