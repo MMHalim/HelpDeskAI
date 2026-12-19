@@ -96,7 +96,18 @@ export class OpenAIProvider extends BaseAIProvider {
       messages: toOpenAIMessages(request.system, request.messages),
       temperature: request.temperature ?? this.config.temperature,
       max_tokens: request.maxOutputTokens ?? this.config.maxOutputTokens,
-      ...(request.json ? { response_format: { type: 'json_object' } } : {}),
+      // A schema makes OpenAI-compatible APIs (OpenAI, Groq) return every field the
+      // caller relies on, such as the reply buttons; Gemini already gets it natively.
+      ...(request.json
+        ? request.responseSchema
+          ? {
+              response_format: {
+                type: 'json_schema',
+                json_schema: { name: request.operation, schema: request.responseSchema, strict: false },
+              },
+            }
+          : { response_format: { type: 'json_object' } }
+        : {}),
     };
 
     const started = Date.now();
